@@ -171,7 +171,11 @@ internal fun Float.dpToPoints(): Double = this.toDouble()
 internal fun ImageBitmap.toUIImage(): UIImage? {
     val skiaBitmap = this.asSkiaBitmap()
     val image = Image.makeFromBitmap(skiaBitmap)
-    val data = image.encodeToData(EncodedImageFormat.PNG) ?: return null
+    return image.toUIImage()
+}
+
+internal fun Image.toUIImage(): UIImage? {
+    val data = encodeToData(EncodedImageFormat.PNG) ?: return null
     val bytes = data.bytes
     val nsData = bytes.usePinned { pinned ->
         NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())

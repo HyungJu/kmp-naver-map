@@ -1,5 +1,6 @@
 package io.github.kmp.maps.naver.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -103,6 +104,31 @@ fun MarkerDemoScreen(paddingValues: PaddingValues = PaddingValues()) {
             locationTrackingMode = trackingMode,
             locationOverlayOptions = LocationOverlayOptions(isVisible = trackingMode != LocationTrackingMode.None)
         ) {
+            Marker(
+                position = center,
+                iconComposable = {
+                    Box(
+                        modifier = Modifier
+                            .size(70.dp)
+                            .background(Color(0xFF2F70D5), RoundedCornerShape(16.dp))
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Composable",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                },
+                configure = {
+                    copy(
+                        zIndex = 9999,
+                    )
+                },
+                onClick = { addLog("컴포저블 마커 클릭"); false }
+            )
+
             if (selectedCategory == "명소") {
                 attractions.forEach { data ->
                     val icon = rememberRoundOverlayImageFromUrl(

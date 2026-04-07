@@ -3,6 +3,7 @@ package io.github.kmp.maps.naver.compose.overlay
 import io.github.kmp.maps.naver.compose.model.Anchor
 import io.github.kmp.maps.naver.compose.model.LatLng
 import io.github.kmp.maps.naver.compose.options.MarkerOptions
+import androidx.compose.runtime.Composable
 
 /**
  * 지도 위의 특정 위치에 표시되는 마커입니다.
@@ -66,3 +67,22 @@ expect open class Marker {
         val AUTO: Float
     }
 }
+
+/**
+ * 마커 아이콘으로 사용할 Composable 콘텐츠를 렌더링해 [OverlayImage]로 변환합니다.
+ *
+ * @param content 마커 아이콘으로 렌더링할 Composable 블록.
+ */
+@Composable
+expect fun MarkerComposable(content: @Composable () -> Unit): OverlayImage?
+
+internal data class ComposableMarkerSnapshot(
+    val image: OverlayImage,
+    val width: Float,
+    val height: Float,
+)
+
+@Composable
+internal expect fun rememberComposableMarkerSnapshot(
+    content: @Composable () -> Unit,
+): ComposableMarkerSnapshot?

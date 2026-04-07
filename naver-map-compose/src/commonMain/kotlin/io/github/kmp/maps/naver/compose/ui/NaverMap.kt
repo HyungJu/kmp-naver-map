@@ -30,12 +30,15 @@ import io.github.kmp.maps.naver.compose.overlay.OverlayImage
 import io.github.kmp.maps.naver.compose.overlay.PathOverlay
 import io.github.kmp.maps.naver.compose.overlay.PolygonOverlay
 import io.github.kmp.maps.naver.compose.overlay.PolylineOverlay
+import io.github.kmp.maps.naver.compose.overlay.MarkerComposable
+import io.github.kmp.maps.naver.compose.overlay.rememberComposableMarkerSnapshot
 import io.github.kmp.maps.naver.compose.overlay.rememberOverlayImage
 import io.github.kmp.maps.naver.compose.state.MarkerState
 import io.github.kmp.maps.naver.compose.state.NaverMapState
 import io.github.kmp.maps.naver.compose.state.rememberMarkerState
 import io.github.kmp.maps.naver.compose.state.rememberNaverMapState
 import org.jetbrains.compose.resources.DrawableResource
+import kotlin.math.pow
 
 /**
  * 네이버 지도를 표시하는 메인 Composable입니다.
@@ -189,6 +192,36 @@ interface NaverMapScope {
     )
 
     /**
+     * 지도 위에 마커를 표시합니다. [MarkerState]를 통해 위치를 관리하며, Composable 아이콘을 사용합니다.
+     *
+     * Places a marker on the map with a composable icon. Position is managed via
+     * [MarkerState].
+     *
+     * Composable 콘텐츠가 실제 렌더링하는 크기를 기준으로 마커 아이콘을 생성합니다.
+     * icon은 무시되고 Composable 결과로 대체됩니다.
+     */
+    @Composable
+    fun Marker(
+        state: MarkerState,
+        iconComposable: @Composable () -> Unit,
+        options: MarkerOptions = MarkerOptions(position = state.position),
+        onClick: ((Marker) -> Boolean)? = null,
+    )
+
+    /**
+     * 지도 위에 마커를 표시합니다. [MarkerState]를 통해 위치를 관리하며, Composable 아이콘을 사용합니다.
+     *
+     * [options] 객체를 직접 구성하지 않고 필요한 값만 변경하는 configure 람다를 제공합니다.
+     */
+    @Composable
+    fun Marker(
+        state: MarkerState,
+        iconComposable: @Composable () -> Unit,
+        onClick: ((Marker) -> Boolean)? = null,
+        configure: MarkerOptions.() -> MarkerOptions = { this },
+    )
+
+    /**
      * 지도 위에 마커를 표시합니다. 위치를 직접 지정하는 편의 오버로드입니다.
      *
      * Places a marker at the given [position]. Convenience overload that creates
@@ -259,6 +292,42 @@ interface NaverMapScope {
         isHideCollidedCaptions = isHideCollidedCaptions,
         isIconPerspectiveEnabled = isIconPerspectiveEnabled,
         iconTintColor = iconTintColor, tag = tag, onClick = onClick
+    )
+
+    /**
+     * 지도 위에 마커를 표시합니다. 위치를 직접 지정하며 Composable 아이콘을 사용합니다.
+     *
+     * Places a marker at the given [position] with a composable icon.
+     */
+    @Composable
+    fun Marker(
+        position: LatLng,
+        iconComposable: @Composable () -> Unit,
+        options: MarkerOptions = MarkerOptions(position = position),
+        onClick: ((Marker) -> Boolean)? = null,
+    ) = Marker(
+        state = rememberMarkerState(position),
+        iconComposable = iconComposable,
+        options = options,
+        onClick = onClick
+    )
+
+    /**
+     * 지도 위에 마커를 표시합니다. 위치를 직접 지정하며 Composable 아이콘을 사용합니다.
+     *
+     * `configure` 람다를 사용해 필요한 Marker 속성만 덮어쓸 수 있습니다.
+     */
+    @Composable
+    fun Marker(
+        position: LatLng,
+        iconComposable: @Composable () -> Unit,
+        onClick: ((Marker) -> Boolean)? = null,
+        configure: MarkerOptions.() -> MarkerOptions = { this },
+    ) = Marker(
+        state = rememberMarkerState(position),
+        iconComposable = iconComposable,
+        onClick = onClick,
+        configure = configure
     )
 
     /** 지도 위에 폴리라인을 표시합니다. */
@@ -416,41 +485,6 @@ internal class NaverMapScopeImpl(
             is DrawableResource -> rememberOverlayImage(icon)
             else -> null
         }
-
-        // 라이프사이클: 마커 생성/제거
-        DisposableEffect(state) {
-            val options = MarkerOptions(
-                position = state.position, icon = resolvedIcon, caption = caption,
-                subCaption = subCaption, alpha = alpha, isVisible = isVisible, isFlat = isFlat,
-                isForceShowCaption = isForceShowCaption, isForceShowIcon = isForceShowIcon,
-                zIndex = zIndex, globalZIndex = globalZIndex,
-                width = width, height = height, angle = angle, anchor = anchor,
-                minZoom = minZoom, maxZoom = maxZoom,
-                isMinZoomInclusive = isMinZoomInclusive, isMaxZoomInclusive = isMaxZoomInclusive,
-                captionColor = captionColor, captionHaloColor = captionHaloColor,
-                captionTextSize = captionTextSize,
-                captionMinZoom = captionMinZoom, captionMaxZoom = captionMaxZoom,
-                captionRequestedWidth = captionRequestedWidth, captionOffset = captionOffset,
-                captionPerspectiveEnabled = captionPerspectiveEnabled,
-                subCaptionColor = subCaptionColor, subCaptionHaloColor = subCaptionHaloColor,
-                subCaptionTextSize = subCaptionTextSize,
-                subCaptionMinZoom = subCaptionMinZoom, subCaptionMaxZoom = subCaptionMaxZoom,
-                subCaptionRequestedWidth = subCaptionRequestedWidth,
-                isHideCollidedMarkers = isHideCollidedMarkers,
-                isHideCollidedSymbols = isHideCollidedSymbols,
-                isHideCollidedCaptions = isHideCollidedCaptions,
-                isIconPerspectiveEnabled = isIconPerspectiveEnabled,
-                iconTintColor = iconTintColor, tag = tag
-            )
-            val marker = this@NaverMapScopeImpl.state.addMarker(options)
-            state.marker = marker
-            onDispose {
-                state.marker = null
-                this@NaverMapScopeImpl.state.removeMarker(marker)
-            }
-        }
-
-        // 속성 변경 시 일괄 동기화
         val currentOptions = MarkerOptions(
             position = state.position, icon = resolvedIcon, caption = caption,
             subCaption = subCaption, alpha = alpha, isVisible = isVisible, isFlat = isFlat,
@@ -474,15 +508,105 @@ internal class NaverMapScopeImpl(
             isIconPerspectiveEnabled = isIconPerspectiveEnabled,
             iconTintColor = iconTintColor, tag = tag
         )
-        LaunchedEffect(currentOptions) {
-            state.marker?.applyOptions(currentOptions)
+        renderMarker(state = state, options = currentOptions, onClick = onClick)
+    }
+
+    @Composable
+    private fun renderMarker(
+        state: MarkerState,
+        options: MarkerOptions,
+        onClick: ((Marker) -> Boolean)?
+    ) {
+        DisposableEffect(state) {
+            val marker = this@NaverMapScopeImpl.state.addMarker(options)
+            state.marker = marker
+            onDispose {
+                state.marker = null
+                this@NaverMapScopeImpl.state.removeMarker(marker)
+            }
         }
 
-        // 클릭 리스너 설정
+        LaunchedEffect(options, state.marker) {
+            state.marker?.applyOptions(options)
+        }
+
         val currentMarker = state.marker
         LaunchedEffect(currentMarker, onClick) {
             currentMarker?.onClick { marker -> onClick?.invoke(marker) ?: false }
         }
+    }
+
+    @Composable
+    override fun Marker(
+        state: MarkerState,
+        iconComposable: @Composable () -> Unit,
+        options: MarkerOptions,
+        onClick: ((Marker) -> Boolean)?
+    ) {
+        val snapshot = rememberComposableMarkerSnapshot(content = iconComposable)
+        val currentZoom = this.state.cameraPosition.zoom
+        val baseZoom = remember(state) { this.state.cameraPosition.zoom }
+        val zoomScale = composableMarkerZoomScale(currentZoom = currentZoom, baseZoom = baseZoom)
+        renderMarker(
+            state = state,
+            options = options.copy(
+                position = state.position,
+                icon = snapshot?.image ?: OverlayImage.DEFAULT,
+                width = if (options.width == Marker.MarkerSize.AUTO) {
+                    snapshot?.width?.let { it * zoomScale } ?: options.width
+                } else {
+                    options.width
+                },
+                height = if (options.height == Marker.MarkerSize.AUTO) {
+                    snapshot?.height?.let { it * zoomScale } ?: options.height
+                } else {
+                    options.height
+                },
+            ),
+            onClick = onClick
+        )
+    }
+
+    @Composable
+    override fun Marker(
+        state: MarkerState,
+        iconComposable: @Composable () -> Unit,
+        onClick: ((Marker) -> Boolean)?,
+        configure: MarkerOptions.() -> MarkerOptions
+    ) {
+        val baseOptions = MarkerOptions(position = state.position)
+        val snapshot = rememberComposableMarkerSnapshot(content = iconComposable)
+        val currentZoom = this.state.cameraPosition.zoom
+        val baseZoom = remember(state) { this.state.cameraPosition.zoom }
+        val zoomScale = composableMarkerZoomScale(currentZoom = currentZoom, baseZoom = baseZoom)
+        val configuredOptions = baseOptions.configure()
+        val configured = configuredOptions.copy(
+            position = state.position,
+            icon = snapshot?.image ?: OverlayImage.DEFAULT,
+            width = if (configuredOptions.width == Marker.MarkerSize.AUTO) {
+                snapshot?.width?.let { it * zoomScale } ?: configuredOptions.width
+            } else {
+                configuredOptions.width
+            },
+            height = if (configuredOptions.height == Marker.MarkerSize.AUTO) {
+                snapshot?.height?.let { it * zoomScale } ?: configuredOptions.height
+            } else {
+                configuredOptions.height
+            },
+        )
+        renderMarker(
+            state = state,
+            options = configured,
+            onClick = onClick
+        )
+    }
+
+    private fun composableMarkerZoomScale(
+        currentZoom: Double,
+        baseZoom: Double,
+    ): Float {
+        val dampedZoomDelta = (currentZoom - baseZoom) * 0.25
+        return 2.0.pow(dampedZoomDelta).toFloat().coerceIn(0.6f, 1.6f)
     }
 
     // ── Polyline ────────────────────────────────────────────────

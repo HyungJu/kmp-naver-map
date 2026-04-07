@@ -24,6 +24,7 @@ import platform.CoreGraphics.*
 import platform.CoreLocation.*
 import platform.UIKit.*
 import platform.darwin.NSObject
+import kotlin.math.abs
 
 @Stable
 actual class NaverMapState actual constructor(
@@ -70,9 +71,10 @@ actual class NaverMapState actual constructor(
                 _contentRegion.value = value.mapView.contentRegion.exteriorRing().points()
                     .filterIsInstance<NMGLatLng>().toCommonBounds()
             }
-        }
+    }
 
     internal val naverMap: NMFMapView? get() = naverMapView?.mapView
+    private var _lastCameraZoom: Double = Double.NaN
 
     private val _lastLocation = mutableStateOf<LatLng?>(null)
     actual val lastLocation: LatLng? get() = _lastLocation.value
@@ -296,11 +298,13 @@ actual class NaverMapState actual constructor(
             }
 
             override fun mapView(mapView: NMFMapView, cameraIsChangingByReason: Long) {
-                // 매 프레임마다 Compose State를 업데이트하면 초당 60회 recomposition이 발생해
-                // UIKitView 렌더링을 방해한다. 따라서 _cameraPosition(Compose State)은
-                // cameraDidChange에서만 갱신하고, 콜백만 전달한다.
-                // cameraPosition getter는 naverMap.cameraPosition에서 직접 읽으므로
-                // 콜백 내에서 cameraPosition을 읽으면 항상 최신 값을 반환한다.
+                val nextZoom = mapView.cameraPosition.zoom
+                if (_lastCameraZoom.isFinite() && abs(nextZoom - _lastCameraZoom) < 0.0001) return
+                _lastCameraZoom = nextZoom
+
+                _cameraPosition = mapView.cameraPosition.toCommon()
+                _contentRegion.value = mapView.contentRegion.exteriorRing().points()
+                    .filterIsInstance<NMGLatLng>().toCommonBounds()
                 onCameraChange?.invoke(cameraIsChangingByReason.toInt(), true)
             }
 
@@ -365,8 +369,8 @@ actual class NaverMapState actual constructor(
             isForceShowIcon = options.isForceShowIcon
             zIndex = options.zIndex.toLong()
             globalZIndex = options.globalZIndex.toLong()
-            width = options.width.toDouble()
-            height = options.height.toDouble()
+            width = if (options.width == Marker.MarkerSize.AUTO) 0.0 else options.width.toDouble()
+            height = if (options.height == Marker.MarkerSize.AUTO) 0.0 else options.height.toDouble()
             angle = options.angle.toDouble()
             anchor = CGPointMake(options.anchor.x.toDouble(), options.anchor.y.toDouble())
             minZoom = options.minZoom
